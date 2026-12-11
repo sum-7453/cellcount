@@ -1,3 +1,7 @@
-# 필요한 파이썬 패키지를 한 줄에 하나씩 씁니다. 예:
-# pandas
-# matplotlib
+# 저장된 분할로 셀 때 필요한 것(GPU · 모델 불필요). Python 3.12.
+numpy==2.5.4
+scipy==1.18.1
+opencv-python-headless==5.0.0.93
+pillow==13.0.0
+scikit-image==0.26.0
+pywebview==6.2.1  # 앱 창(python -m cellcount app)

@@ -1,0 +1,471 @@
+<meta charset="utf-8">
+<title>__TITLE__</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap">
+<style>
+/* 배치: 왼쪽 사진 목록(좁은 화면에서는 위 가로 줄) · 오른쪽 확대 가능한 판독 화면 · 아래 사진별 개수 표 */
+:root{
+  --bg:#f3f5f4; --panel:#ffffff; --ink:#18201d; --muted:#5b6762; --line:#d5dcd8; --accent:#0f7a5c; --accent-ink:#ffffff;
+  --stage:#0b0f0e; --chip:#e8eeeb;
+  --c-bright:#d63fd6; --c-weak:#c79a00; --c-neg:#0096c7; --c-edge:#e06a00; --c-band:#a85a1f;
+  --c-live:#1e9e3e; --c-dead:#c79a00; --c-nonuc:#0096c7; --c-out:#8a918e; --c-amb:#ffffff; --c-both:#d63fd6; --c-caonly:#8a6cf0;
+  --sans:"IBM Plex Sans KR",system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0e1312; --panel:#161d1b; --ink:#e3ebe7; --muted:#97a69f; --line:#2a3531; --accent:#3fc79a; --accent-ink:#06120d;
+  --stage:#050807; --chip:#1f2926; --c-bright:#f070f0; --c-weak:#ffd23f; --c-neg:#4cc9f0; --c-edge:#ff9b3d; --c-band:#d08a4a;
+  --c-live:#5ee07a; --c-dead:#ffd23f; --c-nonuc:#4cc9f0; --c-out:#a3aca8; --c-amb:#ffffff; --c-both:#f070f0; --c-caonly:#b496ff; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0e1312; --panel:#161d1b; --ink:#e3ebe7; --muted:#97a69f; --line:#2a3531; --accent:#3fc79a; --accent-ink:#06120d;
+  --stage:#050807; --chip:#1f2926; --c-bright:#f070f0; --c-weak:#ffd23f; --c-neg:#4cc9f0; --c-edge:#ff9b3d; --c-band:#d08a4a;
+  --c-live:#5ee07a; --c-dead:#ffd23f; --c-nonuc:#4cc9f0; --c-out:#a3aca8; --c-amb:#ffffff; --c-both:#f070f0; --c-caonly:#b496ff; color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none !important}
+body{background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:14px;line-height:1.55;margin:0}
+.wrap{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 40px;max-width:1500px;margin:0 auto;display:grid;gap:18px}
+header{display:grid;gap:6px}
+h1{font-size:1.45rem;font-weight:600;margin:0;text-wrap:balance;letter-spacing:-.01em}
+.sub{color:var(--muted);margin:0;max-width:70ch}
+.totals{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.tot{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 10px;display:flex;gap:8px;align-items:baseline}
+.tot b{font-family:var(--mono);font-weight:500;font-size:1.05rem;font-variant-numeric:tabular-nums}
+.tot span{color:var(--muted);font-size:.82rem}
+.main{display:grid;grid-template-columns:260px minmax(0,1fr);gap:16px;align-items:start}
+@media (max-width:860px){.main{grid-template-columns:minmax(0,1fr)}}
+.list{display:grid;gap:6px;max-height:78vh;overflow:auto;padding-right:2px}
+@media (max-width:860px){.list{grid-auto-flow:column;grid-auto-columns:minmax(200px,1fr);max-height:none;overflow-x:auto;padding-bottom:6px}}
+.item{all:unset;cursor:pointer;display:grid;gap:2px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.item:hover{border-color:var(--muted)}
+.item:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.item[aria-current="true"]{border-color:var(--accent);box-shadow:inset 3px 0 0 var(--accent)}
+.item .t{display:flex;justify-content:space-between;gap:8px;font-weight:600}
+.item .t code{font-family:var(--mono);font-weight:500}
+.item .m{color:var(--muted);font-size:.8rem}
+.item .qc{color:var(--c-edge);font-weight:600}
+.item .n{font-family:var(--mono);font-size:.82rem;font-variant-numeric:tabular-nums;display:flex;gap:8px;flex-wrap:wrap}
+.dot{display:inline-block;width:.6em;height:.6em;border-radius:50%;margin-right:3px;vertical-align:.05em}
+.view{display:grid;gap:10px;min-width:0}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--panel)}
+.seg button{all:unset;cursor:pointer;padding:6px 12px;font-size:.88rem}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.seg button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.zoom{display:inline-flex;gap:6px;align-items:center}
+.zoom button{all:unset;cursor:pointer;border:1px solid var(--line);background:var(--panel);border-radius:6px;padding:4px 10px;font-family:var(--mono)}
+.zoom button:focus-visible{outline:2px solid var(--accent)}
+.zoom output{font-family:var(--mono);font-size:.82rem;color:var(--muted);min-width:4.5ch;text-align:right}
+.stages{display:grid;gap:8px}
+.stages.two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+@media (max-width:860px){.stages.two{grid-template-columns:minmax(0,1fr)}}
+/* 한번에(3색): 네 칸을 한 줄로, 목록은 위 가로 줄로 올려 폭을 다 쓴다 */
+.main.wide{grid-template-columns:minmax(0,1fr)}
+.main.wide .list{grid-auto-flow:column;grid-auto-columns:minmax(200px,1fr);max-height:none;overflow-x:auto;padding-bottom:6px}
+.stages.four{grid-template-columns:repeat(4,minmax(0,1fr))}
+.stages.four .stage{aspect-ratio:var(--ar,1)}
+@media (max-width:860px){.stages.four{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.stage{position:relative;background:var(--stage);border-radius:8px;overflow:hidden;aspect-ratio:3/2;max-width:100%;touch-action:none;cursor:grab}
+.stage.drag{cursor:grabbing}
+.stage img{position:absolute;left:0;top:0;transform-origin:0 0;user-select:none;-webkit-user-drag:none;max-width:none}
+.stage .lab{position:absolute;left:8px;top:8px;background:rgba(0,0,0,.6);color:#fff;font-size:.75rem;padding:2px 8px;border-radius:4px;pointer-events:none}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:.84rem;color:var(--muted)}
+[style*="--c-amb"]{box-shadow:0 0 0 1px var(--muted)}  /* 흰 테두리(애매)는 밝은 화면에서도 보이게 */
+.legend i{display:inline-block;width:18px;height:0;border-top:3px solid;margin-right:6px;vertical-align:middle}
+.info{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+@media (max-width:860px){.info{grid-template-columns:minmax(0,1fr)}}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 14px;min-width:0}
+.box h2{font-size:.95rem;margin:0 0 6px;font-weight:600}
+.box p,.box li{margin:0;color:var(--muted)}
+.box ul{margin:0;padding-left:1.1em;display:grid;gap:3px}
+textarea{width:100%;min-height:96px;resize:vertical;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:8px;font-family:var(--sans);font-size:.9rem}
+textarea:focus-visible{outline:2px solid var(--accent)}
+.row{display:flex;gap:8px;align-items:center;justify-content:space-between;margin-top:6px;flex-wrap:wrap}
+.btn{all:unset;cursor:pointer;background:var(--accent);color:var(--accent-ink);padding:5px 12px;border-radius:6px;font-size:.85rem}
+.btn:focus-visible{outline:2px solid var(--ink)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.back{all:unset;cursor:pointer;justify-self:start;color:var(--accent);font-size:.9rem;padding:2px 0}
+.back:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.item .mt{font-size:.72rem;font-weight:500;color:var(--accent);border:1px solid var(--accent);border-radius:4px;padding:0 5px;margin-right:6px}
+.hint{color:var(--muted);font-size:.8rem}
+.xy{font-family:var(--mono);font-size:.8rem;color:var(--muted);font-variant-numeric:tabular-nums;min-width:15ch}
+.pin{all:unset;cursor:pointer;border:1px solid var(--line);background:var(--panel);border-radius:6px;padding:4px 10px;font-size:.82rem}
+.pin[aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}
+.pin:focus-visible{outline:2px solid var(--accent)}
+.tablewrap{overflow-x:auto;background:var(--panel);border:1px solid var(--line);border-radius:8px}
+table{border-collapse:collapse;width:100%;min-width:720px;font-size:.86rem}
+th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child,th:nth-child(2),td:nth-child(2){text-align:left}
+th{color:var(--muted);font-weight:500;font-size:.78rem;letter-spacing:.02em}
+.multi th{white-space:pre;vertical-align:bottom}  /* 3색: 칸 이름 속 줄 바꿈 */
+td{font-variant-numeric:tabular-nums;font-family:var(--mono)}
+td.k{font-family:var(--sans)}
+tr:last-child td{border-bottom:0}
+tfoot td{border-top:1px solid var(--muted);font-weight:600}
+tbody tr{cursor:pointer}
+tbody tr:hover td{background:var(--chip)}
+.note{color:var(--muted);font-size:.84rem;max-width:90ch}
+@media (prefers-reduced-motion:no-preference){.stage img{transition:transform .06s linear}}
+/* 보정: 사진 위 표시(번호 옆 ×N · 빈 곳 +1) · 메모 칸 아래 묻는 칸 · 목록 */
+.pin:disabled{opacity:.5;cursor:not-allowed}
+.stage.fixing{cursor:crosshair}
+.fixlayer{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.fxm{position:absolute;transform:translate(-50%,-150%);background:var(--accent);color:var(--accent-ink);font:500 .74rem/1.5 var(--mono);padding:0 6px;border-radius:9px;white-space:nowrap;box-shadow:0 0 0 1px rgba(0,0,0,.5)}
+.fxm.out{background:var(--panel);color:var(--ink);box-shadow:0 0 0 1px var(--muted)}
+.fxm.add{transform:translate(-50%,-50%);border-radius:50%;min-width:1.8em;text-align:center;padding:0 4px}
+.fixbox{margin-top:10px;padding-top:8px;border-top:1px solid var(--line);display:grid;gap:6px}
+.fixform{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:.86rem}
+.fixform input{width:4.5em;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:3px 6px;font-family:var(--mono);font-size:.9rem}
+.fixform input:focus-visible{outline:2px solid var(--accent)}
+.fixlist{display:flex;flex-wrap:wrap;gap:6px;font-size:.82rem}
+.fixlist .f{border:1px solid var(--line);border-radius:6px;padding:1px 2px 1px 7px;display:inline-flex;gap:2px;align-items:center;font-family:var(--mono)}
+.fixlist .f.out{border-style:dashed;color:var(--muted)}
+.fixlist button{all:unset;cursor:pointer;color:var(--muted);padding:0 5px;border-radius:4px}
+.fixlist button:hover{color:var(--ink)}
+.fixlist button:focus-visible{outline:2px solid var(--accent)}
+.item .fx{font-family:var(--mono);font-size:.8rem;font-weight:500;color:var(--accent);margin-left:5px}
+</style>
+
+<div class="wrap">
+  <header>
+    <button class="back" id="back" hidden>← 앱으로</button>
+    <h1>__TITLE__</h1>
+    <p class="sub" id="sub"></p>
+    <div class="totals" id="totals"></div>
+  </header>
+
+  <div class="main" id="main">
+    <nav class="list" id="list" aria-label="사진 목록"></nav>
+    <section class="view" aria-label="판독 화면">
+      <div class="bar">
+        <div class="seg" role="group" aria-label="보기">
+          <button id="m-fl" aria-pressed="true">형광</button>
+          <button id="m-bf" aria-pressed="false">BF</button>
+          <button id="m-both" aria-pressed="false">나란히</button>
+          <button id="m-all" aria-pressed="false" title="Hoechst · PI · 칼세인 · 합성을 같은 자리로 나란히" hidden>한번에</button>
+        </div>
+        <div class="zoom">
+          <output class="xy" id="xy" title="커서 위치(원본 사진 좌표, px)">원본 x, y</output>
+          <button class="pin" id="pin" aria-pressed="false" title="켜면 사진을 누른 곳의 원본 좌표가 메모에 들어갑니다(Shift+클릭도 같음)">좌표→메모</button>
+          <button class="pin" id="fixbtn" aria-pressed="false" title="켜고 사진을 누르면 — 테두리 안: 그 세포가 몇 개인지 · 테두리 밖: 세포 하나 더(+1). 요약.csv '보정셈'에 들어갑니다">보정</button>
+          <button id="z-out" aria-label="축소">−</button>
+          <output id="z-val">맞춤</output>
+          <button id="z-in" aria-label="확대">+</button>
+          <button id="z-fit">맞춤</button>
+        </div>
+      </div>
+      <div class="stages" id="stages">
+        <div class="stage" id="s1"><img id="i1" alt=""><div class="fixlayer" id="fx1"></div><span class="lab" id="l1"></span></div>
+        <div class="stage" id="s2" hidden><img id="i2" alt=""><div class="fixlayer" id="fx2"></div><span class="lab" id="l2"></span></div>
+        <div class="stage" id="s3" hidden><img id="i3" alt=""><span class="lab" id="l3"></span></div>
+        <div class="stage" id="s4" hidden><img id="i4" alt=""><span class="lab" id="l4"></span></div>
+      </div>
+      <div class="legend" id="legend">
+        <span><i style="border-color:var(--c-bright)"></i>칼세인 밝음 — 셈</span>
+        <span><i style="border-color:var(--c-weak)"></i>칼세인 약함 — 따로</span>
+        <span><i style="border-color:var(--c-neg)"></i>BF에만 보임(칼세인 없음) — 따로</span>
+        <span><i style="border-color:var(--c-edge)"></i>홈 가장자리 띠 위 — 따로</span>
+        <span><i style="border-color:var(--c-band)"></i>홈 가장자리 띠</span>
+      </div>
+      <div class="info">
+        <div class="box" id="about"></div>
+        <div class="box" id="memo-box">
+          <h2>확인 메모</h2>
+          <textarea id="memo" placeholder="예: 23번은 두 세포 — 나눠야 함 · 41번은 찌꺼기 · (2410, 1388) 세포 놓침"></textarea>
+          <div class="row"><span class="hint" id="memo-hint">사진마다 적으면 바로 결과 폴더(검토메모.json)에 저장됩니다.</span></div>
+          <div class="fixbox" id="fixbox" hidden>
+            <div class="fixform" id="fixform" hidden></div>
+            <span class="hint" id="fixsum"></span>
+            <div class="fixlist" id="fixlist"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="tablewrap">
+    <table>
+      <thead id="thead"></thead>
+      <tbody id="tbody"></tbody>
+      <tfoot id="tfoot"></tfoot>
+    </table>
+  </div>
+  <p class="note" id="method"></p>
+</div>
+
+<script>
+const DATA = __DATA__;
+const $ = id => document.getElementById(id);
+let cur = 0, mode = "fl", z = 1, tx = 0, ty = 0, fitZ = 1;
+
+// 칸 · 합계 · 범례는 판(칼세인 · 핵 모드)마다 report.py · nuclei.py가 정한다: KINDS = [counts 키, 표 머리, 색(--c-…, 없으면 "")]
+const KINDS = DATA.kinds;
+$("sub").textContent = DATA.subtitle;
+$("totals").innerHTML = DATA.totals.map(([v,t]) => `<div class="tot"><b>${v}</b><span>${t}</span></div>`).join("") +
+  `<div class="tot" id="tot-fix" hidden><b></b><span>보정셈</span></div>`;
+$("method").textContent = DATA.method;
+if (DATA.legend) $("legend").innerHTML = DATA.legend.map(([c,t]) => `<span><i style="border-color:var(--c-${c})"></i>${t}</span>`).join("");
+
+function dotc(k){ return `<span class="dot" style="background:var(--c-${k})"></span>`; }
+$("list").innerHTML = DATA.images.map((d,i) => `
+  <button class="item" data-i="${i}">
+    <span class="t"><code>${d.id}</code><span><span class="mt" hidden>메모</span>${d.main}<span class="fx" hidden></span></span></span>
+    <span class="m">${d.chip} · ${d.exposure} · 포화 ${d.sat}%${d.qc && d.qc.length ? ` · <span class="qc">⚠ QC ${d.qc.length}</span>` : ""}</span>
+    <span class="n">${KINDS.filter(x => x[2]).map(([k,,c]) => dotc(c) + d.counts[k]).join(" ")}</span>
+  </button>`).join("");
+$("thead").className = DATA.sum ? "multi" : "";
+$("thead").innerHTML = `<tr><th>사진</th><th>칩</th><th>노출</th><th>포화</th>${KINDS.map(([,t]) => `<th>${t}</th>`).join("")}` +
+  `<th>BF 이동(px)</th><th class="fxc" hidden>보정셈</th></tr>`;
+$("tbody").innerHTML = DATA.images.map((d,i) => `<tr data-i="${i}"><td class="k">${d.id}</td><td class="k">${d.chip}</td><td>${d.exposure}</td><td>${d.sat}%</td>
+  ${KINDS.map(([k]) => `<td>${d.counts[k] ?? "-"}</td>`).join("")}<td>${d.shift}</td><td class="fxc" hidden></td></tr>`).join("");
+if (DATA.sum) $("tfoot").innerHTML = `<tr><td class="k">합계</td><td class="k">자리 ${DATA.images.filter(d => d.ca).length}</td><td></td><td></td>` +
+  DATA.sum.map(v => `<td>${v}</td>`).join("") + `<td></td></tr>`;  // 3색: 자리 합계(칼세인 없는 자리는 뺌)
+document.querySelectorAll(".item,tbody tr").forEach(el => el.addEventListener("click", () => select(+el.dataset.i)));
+
+const [stages, imgs, labs] = ["s", "i", "l"].map(k => [1, 2, 3, 4].map(n => $(k + n)));
+const PANES = {fl: ["fl"], bf: ["bf"], both: ["fl", "bf"], all: ["ho", "pi", "ca", "fl"]};  // 보기마다 칸 = 사진의 그림 이름
+const LAB = {fl: DATA.fl_label || "형광 (칼세인)", bf: "BF (위상차)", ho: "Hoechst", pi: "PI", ca: "칼세인"};
+$("m-all").hidden = !DATA.images.some(d => d.ca);  // 한번에 = 칼세인까지 찍은 결과(3색)만
+function apply(){
+  imgs.forEach(im => { im.style.transform = `translate(${tx}px,${ty}px) scale(${z})`; });
+  $("z-val").textContent = Math.abs(z - fitZ) < 1e-3 ? "맞춤" : Math.round(z / fitZ * 100) + "%";
+  placeFixes();
+}
+function fit(){
+  const r = stages[0].getBoundingClientRect(), d = DATA.images[cur];
+  const [x, y, w, h] = mode === "all" && d.view || [0, 0, d.w, d.h];  // 한번에는 구덩이 네모부터
+  fitZ = Math.min(r.width / w, r.height / h); z = fitZ;
+  tx = (r.width - w * z) / 2 - x * z; ty = (r.height - h * z) / 2 - y * z; apply();
+}
+function setMode(m){
+  mode = m;
+  Object.keys(PANES).forEach(k => $("m-" + k).setAttribute("aria-pressed", String(k === m)));
+  const d = DATA.images[cur], panes = PANES[m].filter(p => d[p]);  // 칼세인 없는 자리에는 한 채널 그림이 없다(합성만)
+  stages.forEach((s, i) => { s.hidden = i >= panes.length; });
+  panes.forEach((p, i) => { imgs[i].src = d[p]; labs[i].textContent = LAB[p]; });
+  $("stages").classList.toggle("two", m === "both");
+  $("stages").classList.toggle("four", panes.length === 4);
+  $("main").classList.toggle("wide", panes.length === 4);
+  if (d.view) $("stages").style.setProperty("--ar", d.view[2] / d.view[3]);
+  requestAnimationFrame(fit);
+}
+// 메모: 앱 안(DATA.app)에서는 결과 폴더의 검토메모.json에 저장한다. 앱 밖(review.html)은 보기 전용.
+const APP = DATA.app || null;
+let MEMOS = {}, pending = null, saveTimer = null, saving = Promise.resolve(true);
+function memoOf(id){ return (MEMOS[id] && MEMOS[id].text) || ""; }
+function markMemos(){ document.querySelectorAll(".item").forEach((el,k) => { el.querySelector(".mt").hidden = !memoOf(DATA.images[k].id).trim(); }); }
+async function post(path, body){
+  const r = await fetch(path, {method: "POST", headers: {"Content-Type": "application/json", "X-Cellcount": "1"}, body: JSON.stringify(body)});
+  const j = await r.json().catch(() => ({error: r.statusText}));
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+function flush(){  // 쓰던 메모를 저장 — 앞 저장이 끝난 뒤 차례로, 실패하면 남겨 두고 다시 시도. 결과 = 성공 여부
+  clearTimeout(saveTimer);
+  const p = pending; pending = null;
+  if (!p) return saving;
+  saving = saving.then(async () => {
+    try {
+      await post("/api/memo", {path: APP.path, tag: p.id, text: p.text});
+      $("memo-hint").textContent = `저장됨 ${new Date().toLocaleTimeString("ko-KR", {hour: "2-digit", minute: "2-digit"})} · 결과 폴더의 검토메모.json`;
+      return true;
+    } catch(e) {
+      if (!pending) { pending = p; saveTimer = setTimeout(flush, 2000); }
+      $("memo-hint").textContent = "저장 실패(다시 시도합니다): " + e.message;
+      return false;
+    }
+  });
+  return saving;
+}
+function select(i){
+  if (APP) flush();  // 사진을 바꾸기 전에 쓰던 메모부터 저장
+  cur = i; const d = DATA.images[i];
+  document.querySelectorAll(".item").forEach((el,k) => el.setAttribute("aria-current", String(k === i)));
+  imgs.forEach(im => { im.width = d.w; im.height = d.h; });
+  $("about").innerHTML = `<h2>${d.id} · ${d.chip}</h2><ul>${d.notes.map(n => `<li>${n}</li>`).join("")}</ul>`;
+  if (APP) { $("memo").value = memoOf(d.id); $("fixform").hidden = true; drawFixes(); }
+  setMode(mode);
+}
+// 보정: [보정]을 켜고 사진을 누르면 — 테두리 안: 그 세포가 몇 개인지(0 = 세포 아님) · 테두리 밖: 세포 하나 더(+1).
+// 결과 폴더의 보정.json에 바로 저장되고 요약.csv '보정셈' 칸이 바뀐다. 약함 · 가장자리 · BF에만 세포에 단 보정은 기록만.
+let FIXES = {}, fixMode = false, fixErr = "";
+const KO = {bright: "밝음", weak: "약함", neg: "BF에만"};
+function fixOf(id){ return FIXES[id] || {items: [], corrected: null}; }
+async function getj(url){
+  const r = await fetch(url), j = await r.json().catch(() => ({error: r.statusText}));
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+function markFixes(){  // 왼쪽 목록 · 아래 표 · 합계의 보정셈
+  let any = false, tot = 0;
+  const items = document.querySelectorAll(".item"), rows = document.querySelectorAll("tbody tr");
+  DATA.images.forEach((d, k) => {
+    const f = fixOf(d.id), has = f.items.length > 0;
+    any = any || has; tot += has ? f.corrected : d.counts.bright;
+    const s = items[k].querySelector(".fx"); s.hidden = !has; s.textContent = has ? `→ ${f.corrected}` : "";
+    rows[k].querySelector(".fxc").textContent = has ? f.corrected : "";
+  });
+  document.querySelectorAll(".fxc").forEach(el => { el.hidden = !any; });
+  $("tot-fix").hidden = !any; $("tot-fix").querySelector("b").textContent = tot;
+}
+function placeFixes(){  // 확대 · 이동해도 표시가 같은 크기로 그 자리에
+  document.querySelectorAll(".fxm").forEach(m => { m.style.left = (tx + m.dataset.x * z) + "px"; m.style.top = (ty + m.dataset.y * z) + "px"; });
+}
+function drawFixes(){  // 지금 사진의 표시 · 목록
+  if (!APP) return;
+  const d = DATA.images[cur], f = fixOf(d.id), k = (d.full_w || d.w) / d.w;
+  const marks = f.items.filter(x => x.kind !== "missing").map(x => {
+    const cls = x.kind === "add" ? "add" : (x.counted ? "" : "out");
+    const label = x.kind === "add" ? "+1" : (x.n === 0 ? "✕" : "×" + x.n);
+    return `<span class="fxm ${cls}" data-x="${x.x / k}" data-y="${x.y / k}">${label}</span>`;
+  }).join("");
+  [$("fx1"), $("fx2")].forEach(l => { l.innerHTML = marks; });
+  placeFixes();
+  $("fixlist").innerHTML = f.items.map((x, j) => {
+    const what = x.kind === "add" ? `+1 (${Math.round(x.x)}, ${Math.round(x.y)})`
+      : x.kind === "missing" ? `${x.id}번 = ? (없는 번호)` : `${x.id}번 = ${x.n}개${x.counted ? "" : " (셈 밖)"}`;
+    return `<span class="f${x.kind === "set" && !x.counted ? " out" : ""}">${what}<button data-j="${j}" title="이 보정 지우기" aria-label="${what} 보정 지우기">✕</button></span>`;
+  }).join("");
+  $("fixlist").querySelectorAll("button").forEach(b => b.addEventListener("click", () => {
+    const x = f.items[+b.dataset.j]; saveFix(x.kind === "add" ? {unadd: [x.x, x.y]} : {id: x.id, n: null});
+  }));
+  $("fixsum").textContent = fixErr || (f.items.length ? `보정셈 ${d.counts.bright} → ${f.corrected} (칼세인 밝음 → 보정)`
+    : fixMode ? "사진을 누르세요 — 테두리 안: 그 세포가 몇 개인지 · 테두리 밖: 세포 하나 더(+1)" : "");
+  $("fixbox").hidden = !(fixErr || fixMode || f.items.length);
+}
+async function saveFix(body){
+  try {
+    const j = await post("/api/fix", {path: APP.path, tag: DATA.images[cur].id, ...body});
+    FIXES = j.fixes; $("fixform").hidden = true; markFixes(); drawFixes();
+  } catch(e) { $("fixsum").textContent = "보정 저장 실패: " + e.message; $("fixbox").hidden = false; }
+}
+async function askFix(p){
+  const d = DATA.images[cur], form = $("fixform");
+  let c;
+  try { ({cell: c} = await getj(`/api/cell_at?path=${encodeURIComponent(APP.path)}&tag=${encodeURIComponent(d.id)}&x=${p[0]}&y=${p[1]}`)); }
+  catch(e) { $("fixsum").textContent = "누른 자리를 읽지 못함: " + e.message; $("fixbox").hidden = false; return; }
+  const cancel = () => { form.hidden = true; drawFixes(); };
+  if (c) {
+    const prev = fixOf(d.id).items.find(x => x.kind === "set" && x.id === c.id);
+    form.innerHTML = `<span><b>${c.id}번</b> (${(KO[c.cls] || c.cls) + (c.edge ? " · 가장자리 띠" : "")}) =</span>` +
+      `<input id="fixn" type="number" min="0" max="99" step="1" value="${prev ? prev.n : 2}" aria-label="이 테두리 안 세포 수"><span>개</span>` +
+      `<button class="btn" id="fixsave">저장</button><button class="pin" id="fixcancel">취소</button>` +
+      (prev ? `<button class="pin" id="fixdel">보정 지우기</button>` : "") +
+      `<span class="hint">${c.counted ? "0 = 세포 아님" : "셈 밖 세포 — 기록만(보정셈에는 안 들어감)"}</span>`;
+    const save = () => {
+      const n = Number($("fixn").value);
+      if (!Number.isInteger(n) || n < 0 || n > 99) { $("fixsum").textContent = "세포 수는 0–99 정수로 적어 주세요."; return; }
+      saveFix({id: c.id, n});
+    };
+    $("fixsave").onclick = save;
+    $("fixn").addEventListener("keydown", e => { if (e.key === "Enter") save(); if (e.key === "Escape") cancel(); });
+    if (prev) $("fixdel").onclick = () => saveFix({id: c.id, n: null});
+  } else {
+    form.innerHTML = `<span>(${p[0]}, ${p[1]})에 세포 하나 더(+1)</span><button class="btn" id="fixsave">저장</button><button class="pin" id="fixcancel">취소</button>`;
+    $("fixsave").onclick = () => saveFix({add: p});
+  }
+  $("fixcancel").onclick = cancel;
+  form.hidden = false; $("fixbox").hidden = false;
+  (c ? $("fixn") : $("fixsave")).focus();
+}
+if (APP) {
+  $("memo").addEventListener("input", () => {
+    const id = DATA.images[cur].id, text = $("memo").value;
+    MEMOS[id] = {text}; markMemos();
+    pending = {id, text}; clearTimeout(saveTimer); saveTimer = setTimeout(flush, 300);
+    $("memo-hint").textContent = "저장 중…";
+  });
+  $("fixbtn").addEventListener("click", () => {
+    fixMode = !fixMode;
+    $("fixbtn").setAttribute("aria-pressed", String(fixMode));
+    if (fixMode) $("pin").setAttribute("aria-pressed", "false");  // 누르기는 한 가지만: 보정 또는 좌표→메모
+    stages.forEach(s => s.classList.toggle("fixing", fixMode));
+    if (!fixMode) $("fixform").hidden = true;
+    drawFixes();
+  });
+  $("back").hidden = false;
+  $("back").addEventListener("click", async () => { await flush(); location.href = APP.back; });
+  window.addEventListener("pagehide", () => {  // 창을 닫을 때 아직 안 쓴 메모도 가능하면 저장(0.3초 안에 닫으면 못 할 수 있음)
+    if (pending) fetch("/api/memo", {method: "POST", keepalive: true, headers: {"Content-Type": "application/json", "X-Cellcount": "1"},
+                                      body: JSON.stringify({path: APP.path, tag: pending.id, text: pending.text})});
+  });
+} else {
+  $("memo-box").innerHTML = "<h2>확인 메모</h2><p>이 페이지는 보기 전용입니다.</p>";
+  $("pin").hidden = true;
+  $("fixbtn").hidden = true;
+}
+if (DATA.nofix) $("fixbtn").hidden = true;  // 핵 모드: 보정은 아직 없음(메모만)
+Object.keys(PANES).forEach(k => $("m-" + k).addEventListener("click", () => setMode(k)));
+function zoomAt(f, cx, cy){
+  const nz = Math.max(fitZ * 0.8, Math.min(fitZ * 12, z * f));
+  tx = cx - (cx - tx) * nz / z; ty = cy - (cy - ty) * nz / z; z = nz; apply();
+}
+$("z-in").addEventListener("click", () => { const r = stages[0].getBoundingClientRect(); zoomAt(1.5, r.width/2, r.height/2); });
+$("z-out").addEventListener("click", () => { const r = stages[0].getBoundingClientRect(); zoomAt(1/1.5, r.width/2, r.height/2); });
+$("z-fit").addEventListener("click", fit);
+stages.forEach(st => {
+  const pts = new Map(); let last = null, pinch = null;
+  st.addEventListener("wheel", e => { e.preventDefault(); const r = st.getBoundingClientRect(); zoomAt(e.deltaY < 0 ? 1.18 : 1/1.18, e.clientX - r.left, e.clientY - r.top); }, {passive:false});
+  st.addEventListener("pointerdown", e => { st.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); st.classList.add("drag"); last = [e.clientX, e.clientY]; if (pts.size === 2){ const [a,b] = [...pts.values()]; pinch = Math.hypot(a[0]-b[0], a[1]-b[1]); } });
+  st.addEventListener("pointermove", e => {
+    if (!pts.has(e.pointerId)) return;
+    pts.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pts.size === 2){ const [a,b] = [...pts.values()]; const d = Math.hypot(a[0]-b[0], a[1]-b[1]); const r = st.getBoundingClientRect();
+      if (pinch){ zoomAt(d / pinch, (a[0]+b[0])/2 - r.left, (a[1]+b[1])/2 - r.top); } pinch = d; return; }
+    tx += e.clientX - last[0]; ty += e.clientY - last[1]; last = [e.clientX, e.clientY]; apply();
+  });
+  let down = null;
+  st.addEventListener("pointerdown", e => { down = [e.clientX, e.clientY]; });
+  st.addEventListener("pointermove", e => { const p = fullXY(st, e); $("xy").textContent = p ? `원본 ${p[0]}, ${p[1]}` : "원본 x, y"; });
+  st.addEventListener("pointerup", e => {
+    if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4) return;
+    const p = fullXY(st, e); if (!p) return;
+    $("xy").textContent = `원본 ${p[0]}, ${p[1]}`;
+    if (APP && fixMode) { askFix(p); return; }
+    if (e.shiftKey || $("pin").getAttribute("aria-pressed") === "true") addMemo(`(${p[0]}, ${p[1]}) `);
+  });
+  const end = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; if (!pts.size) st.classList.remove("drag"); const v = [...pts.values()][0]; if (v) last = v; };
+  st.addEventListener("pointerup", end); st.addEventListener("pointercancel", end);
+});
+function fullXY(st, e){
+  const d = DATA.images[cur], r = st.getBoundingClientRect();
+  const x = (e.clientX - r.left - tx) / z, y = (e.clientY - r.top - ty) / z;
+  if (x < 0 || y < 0 || x > d.w || y > d.h) return null;
+  const k = (d.full_w || d.w) / d.w;
+  return [Math.round(x * k), Math.round(y * k)];
+}
+function addMemo(t){
+  if (!APP) return;
+  const m = $("memo"); const v = m.value; m.value = v + (v && !/\s$/.test(v) ? " " : "") + t;
+  m.dispatchEvent(new Event("input"));
+}
+$("pin").addEventListener("click", () => {
+  const b = $("pin"), on = b.getAttribute("aria-pressed") !== "true";
+  b.setAttribute("aria-pressed", String(on));
+  if (on && fixMode) $("fixbtn").click();  // 좌표→메모를 켜면 보정은 끈다
+});
+window.addEventListener("resize", () => requestAnimationFrame(fit));
+(async () => {
+  if (APP) {
+    try {
+      const r = await fetch("/api/memos?path=" + encodeURIComponent(APP.path)), j = await r.json();
+      if (!r.ok) throw new Error(j.error || r.statusText);
+      MEMOS = j.memos || {};
+    } catch(e) {  // 메모 파일을 못 읽으면 빈 칸에 써서 덮어쓰지 않게 쓰기를 막는다
+      $("memo").disabled = true;
+      $("memo-hint").textContent = "메모를 불러오지 못해 쓰기를 막았습니다: " + e.message;
+    }
+    markMemos();
+    try {
+      FIXES = (await getj("/api/fixes?path=" + encodeURIComponent(APP.path))).fixes || {};
+    } catch(e) {  // 보정 파일을 못 읽으면 빈 것으로 보고 덮어쓰지 않게 보정을 막는다
+      $("fixbtn").disabled = true;
+      fixErr = "보정을 불러오지 못해 막았습니다: " + e.message;
+    }
+    if (!DATA.nofix) markFixes();
+  }
+  const h = decodeURIComponent(location.hash.slice(1));  // 앱 결과 카드에서 누른 사진부터
+  select(Math.max(0, DATA.images.findIndex(d => d.id === h)));
+})();
+</script>

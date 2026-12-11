@@ -1,0 +1,382 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>cellcount — 세포 계수</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap">
+<style>
+/* 검토 페이지(viewer_template.html)와 같은 색 · 글꼴. 왼쪽 = 이전 결과, 오른쪽 = 1 넣기 → 2 짝 → 3 계수 → 4 결과 */
+:root{
+  --bg:#f3f5f4; --panel:#ffffff; --ink:#18201d; --muted:#5b6762; --line:#d5dcd8; --accent:#0f7a5c; --accent-ink:#ffffff;
+  --chip:#e8eeeb; --warn:#a64b00; --warn-bg:#fdf0e3; --err:#b3261e; --err-bg:#fbe9e7;
+  --c-bright:#d63fd6; --c-weak:#c79a00; --c-neg:#0096c7; --c-edge:#e06a00; --c-live:#1e9e3e; --c-dead:#c79a00; --c-nonuc:#0096c7;
+  --c-amb:#ffffff; --c-both:#d63fd6; --c-caonly:#8a6cf0;
+  --sans:"IBM Plex Sans KR",system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){:root{
+  --bg:#0e1312; --panel:#161d1b; --ink:#e3ebe7; --muted:#97a69f; --line:#2a3531; --accent:#3fc79a; --accent-ink:#06120d;
+  --chip:#1f2926; --warn:#ffb36b; --warn-bg:#2b1e12; --err:#ff8a80; --err-bg:#2c1513;
+  --c-bright:#f070f0; --c-weak:#ffd23f; --c-neg:#4cc9f0; --c-edge:#ff9b3d; --c-live:#5ee07a; --c-dead:#ffd23f; --c-nonuc:#4cc9f0;
+  --c-amb:#ffffff; --c-both:#f070f0; --c-caonly:#b496ff;
+  color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.55 var(--sans)}
+button,select{font:inherit;color:inherit}
+[hidden]{display:none !important}
+.app{display:grid;grid-template-columns:272px minmax(0,1fr);min-height:100vh}
+@media (max-width:860px){.app{grid-template-columns:minmax(0,1fr)}}
+
+.rail{background:var(--panel);border-right:1px solid var(--line);padding:18px 14px;display:flex;flex-direction:column;gap:8px}
+@media (min-width:861px){.rail{position:sticky;top:0;height:100vh;overflow:auto}}
+@media (max-width:860px){.rail{border-right:0;border-bottom:1px solid var(--line)}}
+.brand{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:0 4px 10px;border-bottom:1px solid var(--line)}
+.brand b{font-size:1.15rem;font-weight:600;letter-spacing:-.01em;display:flex;align-items:center;gap:8px}
+.brand img{width:26px;height:26px}
+.brand span{color:var(--muted);font:12px var(--mono)}
+.rail h2{font-size:.95rem;font-weight:600;margin:8px 4px 0}
+.rail .hint{margin:0 4px 4px}
+.list{display:grid;gap:6px}
+.item{all:unset;cursor:pointer;display:grid;gap:1px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+.item:hover{border-color:var(--muted)}
+.item[aria-current="true"]{border-color:var(--accent);box-shadow:inset 3px 0 0 var(--accent)}
+.item:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.item .t{font-weight:600;overflow-wrap:anywhere}
+.item .m{color:var(--muted);font-size:.8rem}
+.item .q{color:var(--warn);font-weight:600}
+.item .mm{color:var(--accent);font-weight:600}
+
+main{padding:22px clamp(16px,3vw,36px) 48px;display:grid;gap:14px;align-content:start;max-width:1200px}
+header h1{margin:0;font-size:1.4rem;font-weight:600;letter-spacing:-.01em}
+header p{margin:4px 0 0;color:var(--muted);max-width:72ch}
+.step{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;display:grid;gap:10px}
+.step h2{margin:0;font-size:1rem;font-weight:600;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.step h2 .n{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--chip);color:var(--muted);font:600 12px var(--mono)}
+.step.on h2 .n{background:var(--accent);color:var(--accent-ink)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+select,.btn{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:7px 12px}
+select{min-width:300px;max-width:100%}
+.btn{cursor:pointer}
+.btn:hover:not(:disabled){border-color:var(--muted)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600;padding:8px 18px}
+.btn:disabled,select:disabled{opacity:.45;cursor:not-allowed}
+.btn:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.hint{color:var(--muted);font-size:.84rem;margin:0}
+.sel{margin:0;overflow-wrap:anywhere}
+.tablewrap{overflow:auto;border:1px solid var(--line);border-radius:8px;max-height:300px}
+table{border-collapse:collapse;width:100%;font-size:.86rem}
+th,td{padding:6px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{position:sticky;top:0;background:var(--panel);color:var(--muted);font-weight:500;font-size:.8rem}
+td{font-family:var(--mono);font-variant-numeric:tabular-nums}
+th.k,td.k{text-align:left}
+td.k{font-family:var(--sans)}
+tbody tr:last-child td{border-bottom:0}
+.note{margin:0;padding:8px 12px;border-radius:8px;background:var(--warn-bg);color:var(--warn);font-size:.86rem}
+
+progress{width:100%;height:10px;-webkit-appearance:none;appearance:none;border:0;border-radius:6px;background:var(--chip);overflow:hidden}
+progress::-webkit-progress-bar{background:var(--chip);border-radius:6px}
+progress::-webkit-progress-value{background:var(--accent);border-radius:6px;transition:width .3s}
+progress::-moz-progress-bar{background:var(--accent)}
+.prog{font-family:var(--mono);font-size:.84rem}
+details summary{cursor:pointer;color:var(--muted);font-size:.86rem;width:max-content}
+pre{margin:8px 0 0;max-height:220px;overflow:auto;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:12px/1.5 var(--mono);white-space:pre-wrap}
+
+.totals{display:flex;flex-wrap:wrap;gap:8px}
+.tot{border:1px solid var(--line);border-radius:8px;padding:6px 12px;display:flex;gap:8px;align-items:baseline}
+.tot b{font:500 1.1rem var(--mono);font-variant-numeric:tabular-nums}
+.tot span{color:var(--muted);font-size:.82rem}
+.tot.main b{color:var(--accent)}
+.tot.warn{border-color:var(--c-edge)}
+.tot.warn b{color:var(--warn)}
+/* 결과의 주인공: 사진마다 세포 테두리 그림 */
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.card{display:block;color:inherit;text-decoration:none;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--bg);margin:0}
+.card:hover{border-color:var(--muted)}
+.card:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.card.qc{border-color:var(--c-edge)}
+.card img{width:100%;aspect-ratio:3/2;object-fit:cover;display:block;background:#000}
+.card .body{padding:8px 10px 10px;display:grid;gap:4px}
+.card .head{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.card .head b{font:500 .95rem var(--mono);white-space:nowrap}
+.card .head span{color:var(--muted);font-size:.8rem;text-align:right}
+.card .meta{color:var(--muted);font-size:.8rem}
+.counts{display:flex;flex-wrap:wrap;gap:4px 12px;font:12px var(--mono);font-variant-numeric:tabular-nums}
+.counts i{display:inline-block;width:.6em;height:.6em;border-radius:50%;margin-right:4px;vertical-align:.05em}
+[style*="--c-amb"]{box-shadow:0 0 0 1px var(--muted)}
+.qcline{color:var(--warn);font-size:.8rem}
+.msg{position:sticky;bottom:12px;margin:0;padding:10px 14px;border-radius:8px;background:var(--err-bg);color:var(--err);border:1px solid currentColor}
+@media (prefers-reduced-motion:reduce){progress::-webkit-progress-value{transition:none}}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="rail" aria-label="이전 결과">
+    <div class="brand"><b><img src="/icon.png" alt="">cellcount</b><span id="ver"></span></div>
+    <h2>이전 결과</h2>
+    <p class="hint">명령줄(run)로 센 결과도 여기에 쌓입니다.</p>
+    <nav class="list" id="results"></nav>
+  </aside>
+
+  <main>
+    <header>
+      <h1>세포 계수</h1>
+      <p>같은 자리에서 찍은 BF와 형광 사진(칼세인 FL, 또는 Hoechst · PI 핵 염색, 또는 셋 다)으로 칩에 붙어 있는 세포를 셉니다. 원본 사진은 읽기만 하고, 결과는 output 폴더에 새로 씁니다.</p>
+    </header>
+
+    <section class="step on" id="s1" aria-labelledby="t1">
+      <h2 id="t1"><span class="n">1</span>사진 넣기</h2>
+      <div class="row">
+        <select id="run" aria-label="examples의 사진 폴더"><option value="">examples에서 사진 폴더 고르기</option></select>
+        <span class="hint">또는</span>
+        <button class="btn" id="pick-files">사진 선택…</button>
+        <button class="btn" id="pick-folder">폴더 선택…</button>
+      </div>
+      <p class="hint">사진을 직접 고를 때는 형광(FL)과, 같은 자리에서 바로 앞에 찍은 BF를 함께 고르세요. 핵 염색은 같은 자리 BF · PI · Hoechst 세 장을, 칼세인까지 찍었으면 네 장을 함께 고릅니다(한 번에 비교).</p>
+      <p class="sel" id="sel" aria-live="polite"></p>
+    </section>
+
+    <section class="step" id="s2" aria-labelledby="t2" hidden>
+      <h2 id="t2"><span class="n">2</span>짝 확인</h2>
+      <div class="tablewrap">
+        <table id="pairs">
+          <thead><tr><th class="k">형광(FL)</th><th class="k">같은 자리 BF</th><th class="k">자리</th><th>FL 노출</th><th>간격</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <p class="note" id="notes" hidden></p>
+    </section>
+
+    <section class="step" id="s3" aria-labelledby="t3">
+      <h2 id="t3"><span class="n">3</span>계수</h2>
+      <div class="row">
+        <button class="btn primary" id="start" disabled>▶ 계수 실행</button>
+        <button class="btn" id="stop" disabled>중지</button>
+        <span class="prog" id="prog-text" aria-live="polite"></span>
+      </div>
+      <progress id="prog" value="0" max="1" aria-label="계수 진행" hidden></progress>
+      <details id="log-box"><summary>진행 기록</summary><pre id="log"></pre></details>
+    </section>
+
+    <section class="step" id="s4" aria-labelledby="t4" hidden>
+      <h2 id="t4"><span class="n">4</span>결과 <span class="hint" id="res-name"></span></h2>
+      <div class="row">
+        <button class="btn primary" id="open-review">검토 · 메모</button>
+        <button class="btn" id="open-folder">결과 폴더 열기</button>
+        <span class="hint">사진을 누르면 그 사진부터 검토합니다. 메모는 결과 폴더(검토메모.json)에 저장됩니다.</span>
+      </div>
+      <p class="note" id="res-note" hidden></p>
+      <div class="totals" id="totals"></div>
+      <div class="cards" id="cards"></div>
+    </section>
+
+    <p class="msg" id="msg" role="alert" hidden></p>
+  </main>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+const CLS = [["bright", "밝음", "--c-bright"], ["weak", "약함", "--c-weak"], ["neg", "BF에만", "--c-neg"], ["edge", "가장자리", "--c-edge"]];
+const NUC = [["live", "산", "--c-live"], ["dead", "죽음(PI+)", "--c-dead"], ["amb", "애매", "--c-amb"], ["both", "겹침", "--c-both"],
+             ["caonly", "칼세인만", "--c-caonly"], ["nonuc", "핵 안 보임", "--c-nonuc"], ["nuc_only", "BF가 놓친 핵", ""],
+             ["outside", "네모 밖", ""]];  // 핵 모드(Hoechst · PI) — 네모 밖은 구덩이 네모 기능(11-26) 뒤 결과만, 애매 · 겹침 · 칼세인만은 3색 결과만
+const KIND = {FL: "FL", PI: "PI", HO: "Hoechst"};
+let current = null, pairsN = 0, busy = false, timer = null, t0 = 0, sawRunning = false;
+const reviewUrl = (path, tag) => "/review?path=" + encodeURIComponent(path) + (tag ? "#" + encodeURIComponent(tag) : "");
+
+async function api(path, body) {
+  const opt = body === undefined ? {} :
+    {method: "POST", headers: {"Content-Type": "application/json", "X-Cellcount": "1"}, body: JSON.stringify(body)};
+  const r = await fetch(path, opt);
+  const j = await r.json().catch(() => ({error: `${r.status} ${r.statusText}`}));
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+function say(text) { $("msg").hidden = !text; $("msg").textContent = text || ""; }
+async function guard(fn) { try { say(""); await fn(); } catch (e) { say(e.message); } }
+function lock(on) {
+  busy = on;
+  ["run", "pick-files", "pick-folder"].forEach(id => { $(id).disabled = on; });
+  $("start").disabled = on || !pairsN;
+}
+
+async function loadRuns() {
+  const {runs} = await api("/api/runs");
+  $("run").innerHTML = `<option value="">examples에서 사진 폴더 고르기</option>` +
+    runs.map(r => `<option value="${esc(r.name)}">${esc(r.name)} (사진 ${r.photos})</option>`).join("");
+}
+
+async function loadResults() {
+  const {results} = await api("/api/results");
+  const when = t => new Date(t * 1000).toLocaleString("ko-KR", {month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit"});
+  $("results").innerHTML = results.length ? results.map(r => `
+    <button class="item" data-path="${esc(r.path)}">
+      <span class="t">${esc(r.run)}</span>
+      <span class="m">${esc(r.name)}, ${when(r.mtime)}</span>
+      <span class="m">사진 ${r.images}장, ${r.mode === "nuclei" ? `산 ${r.live} · 죽음 ${r.dead}, 생존 ${r.viab ?? "-"}%${r.viab_ho != null ? `(3색), Hoechst·PI ${r.viab_ho}%` : ""}`
+        : `밝음 ${r.bright}${r.fixed != null ? ` → 보정 ${r.fixed}` : ""}`}${r.qc ? ` <span class="q">⚠ QC ${r.qc}</span>` : ""}${r.stopped ?
+        ` <span class="q">중지됨 ${r.images}/${r.pairs}</span>` : ""}${r.failed ? ` <span class="q">실패 ${r.failed}</span>` : ""}${r.memos ?
+        ` <span class="mm">메모 ${r.memos}</span>` : ""}</span>
+    </button>`).join("") : `<p class="hint">아직 결과가 없습니다. 사진을 넣고 계수를 실행하면 여기에 쌓입니다.</p>`;
+  document.querySelectorAll("#results .item").forEach(b => { b.onclick = () => guard(() => showResult(b.dataset.path)); });
+  markCurrent();
+}
+function markCurrent() {
+  document.querySelectorAll("#results .item").forEach(b => b.setAttribute("aria-current", String(b.dataset.path === current)));
+}
+
+async function select(body) {
+  lock(true);
+  $("sel").textContent = "사진을 읽는 중…";
+  try {
+    const s = await api("/api/select", body);
+    pairsN = s.pairs.length;
+    const nuc = s.pi + s.ho > 0;  // 핵 염색(PI · Hoechst) 사진이 있는 선택 — 짝 = Hoechst · PI · BF 세 장
+    const ca = s.pairs.some(p => p.ca);  // 칼세인까지 찍은 자리가 있는 선택(3색) — 짝 = 네 장
+    $("sel").innerHTML = `<b>${esc(s.name)}</b>: 사진 ${s.photos}장(BF ${s.bf}, FL ${s.fl}${nuc ? `, PI ${s.pi}, Hoechst ${s.ho}` : ""}), 짝 <b>${pairsN}</b>개` +
+      `<br><span class="hint">결과는 ${esc(s.out)} 아래에 새로 씁니다.</span>`;
+    $("s2").hidden = false;
+    $("s2").classList.add("on");
+    $("pairs").tHead.innerHTML = nuc
+      ? `<tr><th class="k">Hoechst</th><th class="k">PI</th>${ca ? `<th class="k">칼세인</th>` : ""}<th class="k">같은 자리 BF</th><th class="k">자리</th><th>Hoechst 노출</th><th>간격</th></tr>`
+      : `<tr><th class="k">형광(FL)</th><th class="k">같은 자리 BF</th><th class="k">자리</th><th>FL 노출</th><th>간격</th></tr>`;
+    $("pairs").tBodies[0].innerHTML = s.pairs.map(p => `<tr><td class="k">${esc(p.fl)}</td>${nuc ? `<td class="k">${esc(p.pi ?? "-")}</td>` : ""}${ca ? `<td class="k">${esc(p.ca ?? "-")}</td>` : ""}<td class="k">${esc(p.bf)}</td>
+      <td class="k">${esc(p.label)}</td><td>${p.exposure == null ? "-" : p.exposure + " s"}</td><td>${p.gap == null ? "-" : p.gap + " s"}</td></tr>`).join("")
+      || `<tr><td class="k" colspan="${5 + nuc + ca}">짝이 없습니다.</td></tr>`;
+    const notes = [];
+    if (!s.photos) notes.push("IMG-번호가 붙은 JPG 사진이 없습니다. 파일 이름에 IMG-0001 같은 번호가 있어야 짝을 찾습니다.");
+    else if (!s.fl && !nuc) notes.push("형광(FL) 사진이 없습니다. BF만 있는 사진은 아직 셀 수 없습니다.");
+    if (s.unpaired.length) notes.push(`짝 없는 ${nuc ? "형광" : "FL"} ${s.unpaired.length}장은 건너뜁니다(같은 자리 ${nuc ? "짝" : "BF"} 없음): ` +
+      s.unpaired.map(u => `${u.fl}(${nuc ? (KIND[u.kind] || u.kind) + ", " : ""}${u.label})`).join(", "));
+    $("notes").hidden = !notes.length;
+    $("notes").textContent = notes.join(" ");
+  } catch (e) {
+    pairsN = 0;
+    $("sel").textContent = "";
+    $("s2").hidden = true;
+    throw e;
+  } finally {
+    lock(false);
+  }
+}
+
+async function pick(kind) {
+  lock(true);  // 선택 창이 열려 있는 동안 다른 버튼은 잠근다
+  let paths;
+  try { ({paths} = await api("/api/pick", {kind})); } finally { lock(false); }
+  if (!paths.length) return;  // 취소
+  $("run").value = "";
+  await select(kind === "folder" ? {folder: paths[0]} : {paths});
+}
+
+async function start() {
+  lock(true);  // 두 번 눌러도 한 번만
+  try { await api("/api/start", {}); } catch (e) { lock(false); throw e; }
+  t0 = Date.now();
+  $("log-box").open = true;
+  await poll();
+}
+
+function eta(j) {
+  if (!t0 || j.done < 1) return "";
+  const m = Math.round((Date.now() - t0) / j.done * (j.n - j.done) / 60000);
+  return m >= 1 ? `, 약 ${m}분 남음` : ", 곧 끝남";
+}
+
+async function poll() {
+  clearTimeout(timer);
+  const j = await api("/api/status");
+  const running = j.state === "running";
+  $("stop").disabled = !running || j.stopping;
+  if (running !== busy) lock(running);
+  $("prog").hidden = j.state === "idle";
+  $("prog").max = j.n || 1;
+  $("prog").value = j.done;
+  const fail = j.failed.length ? `, 실패 ${j.failed.length}장(${j.failed.join(", ")})` : "";
+  const now = j.closing ? `창을 닫는 중: 지금 사진(${j.now})을 마치면 저장하고 닫습니다`
+    : j.stopping ? `중지 중: 지금 사진(${j.now})을 마치면 멈춥니다`
+    : `${j.done} / ${j.n}장, ${j.now} 계수 중${eta(j)}`;
+  $("prog-text").textContent = running ? now
+    : ({done: `끝: ${j.done}장 계수`, stopped: `중지: ${j.done}장까지 저장했습니다`, error: "오류: 진행 기록을 보세요"}[j.state] || "") + fail;
+  const log = $("log"), atEnd = log.scrollTop + log.clientHeight >= log.scrollHeight - 8;
+  log.textContent = j.log.join("\n");
+  if (atEnd) log.scrollTop = log.scrollHeight;
+  if (running) { sawRunning = true; timer = setTimeout(() => guard(poll), 1000); return; }
+  if (sawRunning && j.out && j.done > j.failed.length && j.out !== current) {  // 이 화면에서 지켜본 계수가 끝나면 그 결과를 보여 준다
+    await loadResults();
+    await showResult(j.out);
+  }
+}
+
+async function showResult(path) {
+  const r = await api("/api/result?path=" + encodeURIComponent(path));
+  current = r.path;
+  markCurrent();
+  $("s4").hidden = false;
+  $("s4").classList.add("on");
+  $("res-name").textContent = `${r.run} / ${r.name}`;
+  const warn = [];
+  if (r.stopped) warn.push(`중지된 계수입니다: 짝 ${r.pairs}개 중 ${r.rows.length}개만 셌습니다.`);
+  if (r.failed.length) warn.push(`실패 ${r.failed.length}장: ` + r.failed.map(f => `${f.tag}(${f.error})`).join(", "));
+  $("res-note").hidden = !warn.length;
+  $("res-note").textContent = warn.join(" ");
+  const nuc = r.mode === "nuclei", kinds = nuc ? NUC : CLS;  // 핵 모드(Hoechst · PI) 결과는 산 · 죽음 · 생존율(보정 없음)
+  const t3 = r.rows.filter(x => x.amb != null), use = t3.length ? t3 : r.rows;  // 3색 결과면 합계는 칼세인까지 찍은 자리만(검토 화면 합계와 같게)
+  const sum = k => use.reduce((a, x) => a + x[k], 0);
+  const nqc = r.rows.filter(x => x.qc).length;
+  const tot = (v, t, c = "") => `<div class="tot${c}"><b>${v}</b><span>${t}</span></div>`;
+  let main;
+  if (nuc) {
+    const pc = (a, b) => a + b ? (100 * a / (a + b)).toFixed(1) + " %" : "-", live = sum("live"), dead = sum("dead");
+    main = tot(live, t3.length ? "산(칼세인+ · PI 없음)" : "산 세포", " main") + tot(dead, "죽은 세포(PI+)") + tot(pc(live, dead), t3.length ? "생존율: 3색" : "생존율") +
+      (t3.length ? tot(pc(live + sum("amb"), dead), "생존율: Hoechst · PI만(애매도 산)") + tot(sum("amb"), "애매(PI · 칼세인 없음): 3색 셈 밖") +
+        tot(sum("both"), "겹침(PI+인데 칼세인+): 죽음에 포함") + tot(sum("caonly"), "칼세인만(핵 없음): 산 후보, 셈 밖") : "") +
+      tot(sum("nonuc"), "핵 안 보임(BF만): 생존율 밖") + tot(sum("nuc_only"), `BF가 놓친 핵: 산 · 죽음${t3.length ? " · 애매" : ""}에 포함`) +
+      (r.rows.some(x => x.outside != null) ? tot(sum("outside"), "구덩이 네모 밖: 셈 밖") : "");
+  } else {
+    const fixed = r.rows.some(x => x.fixed != null) ? r.rows.reduce((a, x) => a + (x.fixed ?? x.bright), 0) : null;
+    main = CLS.map(([k, t]) => tot(sum(k), k === "bright" ? "칼세인 밝음(셈)" : t, k === "bright" ? " main" : "")).join("") +
+      (fixed != null ? tot(fixed, "보정셈(검토에서 고친 수)", " main") : "");
+  }
+  $("totals").innerHTML = main + (nqc ? tot(nqc, "QC 경고 사진: 개수를 쓰기 전에 검토", " warn") : "");
+  $("cards").innerHTML = r.rows.length ? r.rows.map(x => `
+    <a class="card${x.qc ? " qc" : ""}" href="${esc(reviewUrl(r.path, x.tag))}" title="${esc(x.tag)} 검토 · 메모">
+      <img src="${esc(x.thumb)}" alt="${esc(x.tag)} 형광 사진 위의 세포 테두리" loading="lazy">
+      <div class="body">
+        <div class="head"><b>${esc(x.tag)}</b><span>${esc(x.label)}</span></div>
+        <div class="meta">${!x.exposure ? "" : nuc ? `Hoechst 노출 ${esc(x.exposure)} s, PI ${esc(x.pi_exposure)} s${x.ca_exposure ? `, 칼세인 ${esc(x.ca_exposure)} s` : ""}, ` : `FL 노출 ${esc(x.exposure)} s, `}포화 ${esc(x.sat)}%</div>
+        <div class="counts">${kinds.filter(([k]) => x[k] != null).map(([k, t, c]) => `<span>${c ? `<i style="background:var(${c})"></i>` : ""}${t} ${x[k]}</span>`).join("")}${nuc ?
+          `<span><b>생존 ${x.amb != null ? `3색 ${esc(x.viab || "-")}%, Hoechst·PI ${esc(x.viab_ho || "-")}%` : `${esc(x.viab || x.viab_ho || "-")}%`}</b></span>` : x.fixed != null ? `<span><b>보정셈 ${x.fixed}</b></span>` : ""}</div>
+        ${x.qc ? `<div class="qcline">⚠ ${esc(x.qc)}</div>` : ""}
+      </div>
+    </a>`).join("") : `<p class="hint">계수된 사진이 없습니다. 진행 기록에서 실패 이유를 확인하세요.</p>`;
+}
+
+$("run").onchange = () => { if ($("run").value) guard(() => select({run: $("run").value})); };
+$("pick-files").onclick = () => guard(() => pick("files"));
+$("pick-folder").onclick = () => guard(() => pick("folder"));
+$("start").onclick = () => guard(start);
+$("stop").onclick = () => guard(async () => {
+  $("stop").disabled = true;
+  await api("/api/stop", {});
+  $("prog-text").textContent = "중지 중: 지금 사진을 마치면 멈춥니다";
+});
+// 명령줄(run)로 센 결과도 창으로 돌아오면 보이게
+window.addEventListener("focus", () => { if (!busy) guard(loadResults); });
+$("open-review").onclick = () => { if (current) location.href = reviewUrl(current); };
+$("open-folder").onclick = () => guard(() => api("/api/open", {path: current}));
+
+guard(async () => {
+  const info = await api("/api/info");
+  $("ver").textContent = info.version;
+  await Promise.all([loadRuns(), loadResults()]);
+  const back = new URLSearchParams(location.search).get("result");  // 검토 화면에서 ← 앱으로 돌아왔을 때
+  if (back) await showResult(back);
+  await poll();
+});
+</script>
+</body>
+</html>

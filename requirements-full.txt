@@ -1,0 +1,6 @@
+# Cellpose-SAM으로 새로 분할할 때 필요한 것(첫 실행 때 모델 약 1.2 GB를 내려받음).
+-r requirements.txt
+cellpose==4.2.1.1
+torch==2.14.1
+torchvision==0.29.1
+pywebview==6.2.1  # 앱 창(requirements.txt에도 있음)
